@@ -1,8 +1,10 @@
 // MediaMerge GUI - Author: Paymaan Jafari
-#include "core_v1.hpp"
+#include "core_v2.hpp"
 #include <gtk/gtk.h>
 #include <thread>
-static GtkWidget *win, *list, *destBtn, *allChk, *preview, *merge, *stop, *bar, *body;
+static GtkWidget *win, *list, *destBtn, *allChk, *preview, *merge, *stop, *bar, *body, *status, *elapsed;
+static gint64 began;
+static guint timer;
 static GtkTextBuffer* text;
 static std::atomic<bool> cancel{false};
 static std::thread worker;
@@ -13,6 +15,12 @@ static void post(std::function<void()> f) {
 static void busy(bool b) {
     for (GtkWidget* w : {preview, merge, body}) gtk_widget_set_sensitive(w, !b);
     gtk_widget_set_sensitive(stop, b);
+}
+static gboolean clockTick(gpointer) {
+    long s = (g_get_monotonic_time() - began) / G_USEC_PER_SEC;
+    char* t = g_strdup_printf("Elapsed %02ld:%02ld:%02ld", s/3600, s/60%60, s%60);
+    gtk_label_set_text(GTK_LABEL(elapsed), t); g_free(t);
+    return TRUE;
 }
 static void start(GtkWidget*, gpointer dry) {
     Options o;
@@ -28,14 +36,20 @@ static void start(GtkWidget*, gpointer dry) {
     if (worker.joinable()) worker.join();
     cancel = false; busy(true);
     gtk_text_buffer_set_text(text, "", -1);
+    began = g_get_monotonic_time(); clockTick(NULL); timer = g_timeout_add_seconds(1, clockTick, NULL);
+    gtk_label_set_text(GTK_LABEL(status), "Starting");
     worker = std::thread([o] {
         run(o, [](const std::string& m) { post([m] {
                 GtkTextIter e; gtk_text_buffer_get_end_iter(text, &e);
                 char* u = g_utf8_make_valid(m.c_str(), -1);
                 gtk_text_buffer_insert(text, &e, u, -1); gtk_text_buffer_insert(text, &e, "\n", 1);
                 g_free(u); }); },
-            [](double p) { post([p] { gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(bar), p); }); }, cancel);
-        post([] { busy(false); });
+            [](double p, const std::string& m) { post([p, m] {
+                if (p < 0) gtk_progress_bar_pulse(GTK_PROGRESS_BAR(bar));
+                else gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(bar), p);
+                char* u = g_utf8_make_valid(m.c_str(), -1);
+                gtk_label_set_text(GTK_LABEL(status), u); g_free(u); }); }, cancel);
+        post([] { busy(false); g_source_remove(timer); clockTick(NULL); });
     });
 }
 static void addSource(GtkWidget*, gpointer) {
@@ -109,6 +123,9 @@ int main(int argc, char** argv) {
     gtk_style_context_add_class(gtk_widget_get_style_context(merge), "suggested-action");
     stop = button("Cancel", G_CALLBACK(+[](GtkWidget*, gpointer) { cancel = true; }), NULL, r);
     bar = gtk_progress_bar_new(); add(main_, bar);
+    status = gtk_label_new("Ready"); gtk_label_set_xalign(GTK_LABEL(status), 0);
+    gtk_label_set_ellipsize(GTK_LABEL(status), PANGO_ELLIPSIZE_MIDDLE); add(main_, status);
+    elapsed = gtk_label_new(""); gtk_label_set_xalign(GTK_LABEL(elapsed), 0); add(main_, elapsed);
     GtkWidget* tv = gtk_text_view_new();
     gtk_text_view_set_editable(GTK_TEXT_VIEW(tv), FALSE);
     text = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));

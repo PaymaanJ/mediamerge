@@ -1,4 +1,4 @@
-# MediaMerge v1
+# MediaMerge v2
 
 Merge the photos and videos from several folders or devices into one new folder, without duplicates.
 C++17, with a command-line tool and a GTK 3 GUI, for Linux Mint. Author: Paymaan Jafari.
@@ -10,10 +10,10 @@ C++17, with a command-line tool and a GTK 3 GUI, for Linux Mint. Author: Paymaan
 
 ## Use
 
-    ./mediamerge-gui_v1
-    ./mediamerge_v1 --dry-run SOURCE1 SOURCE2 -o DEST   # preview
-    ./mediamerge_v1 SOURCE1 SOURCE2 -o DEST             # merge
-    ./mediamerge_v1 --version
+    ./mediamerge-gui_v2
+    ./mediamerge_v2 --dry-run SOURCE1 SOURCE2 -o DEST   # preview
+    ./mediamerge_v2 SOURCE1 SOURCE2 -o DEST             # merge
+    ./mediamerge_v2 --version
 
 `--all` also copies files that are not images or videos.
 

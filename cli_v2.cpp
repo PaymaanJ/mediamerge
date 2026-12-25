@@ -1,6 +1,7 @@
 // MediaMerge CLI - Author: Paymaan Jafari
-#include "core_v1.hpp"
+#include "core_v2.hpp"
 #include <iostream>
+#include <unistd.h>
 int main(int argc, char** argv) {
     Options o;
     for (int i = 1; i < argc; ++i) {
@@ -13,10 +14,13 @@ int main(int argc, char** argv) {
         else o.sources.push_back(a);
     }
     if (o.sources.empty() || o.dest.empty()) {
-        std::cerr << MM_VERSION "\nUsage: mediamerge_v1 [--dry-run] [--all] SOURCE... -o DEST\n";
+        std::cerr << MM_VERSION "\nUsage: mediamerge_v2 [--dry-run] [--all] SOURCE... -o DEST\n";
         return 2;
     }
     std::atomic<bool> cancel{false};
-    int r = run(o, [](const std::string& m){ std::cout << m << std::endl; }, [](double){}, cancel);
+    bool tty = isatty(2);
+    int r = run(o, [tty](const std::string& m){ if (tty) std::cerr << "\r\033[K"; std::cout << m << std::endl; },
+        [tty](double, const std::string& m){ if (tty) std::cerr << "\r\033[K" << m.substr(0, m.find('\n')) << std::flush; }, cancel);
+    if (tty) std::cerr << "\r\033[K";
     return r == 0 ? 0 : 1;
 }
